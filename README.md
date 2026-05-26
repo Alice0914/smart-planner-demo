@@ -11,6 +11,7 @@ The core loop: **log → AI analysis → self-awareness → better plan next wee
 ## Features
 
 - **Planned vs. completed tracking** — Time-blocked planner (15/30 min slots) that captures both intent and reality side-by-side, making the gap between the two visible.
+- **Two-track task classification** — Each task is categorized in parallel by (1) `text-embedding-005` cosine similarity against the 10 category vectors and (2) Gemini's own semantic classification. Both results are stored, so embedding-based scores stay transparent alongside the LLM's judgment. Habits vs. one-off activities are separated by an `is_habit` flag the model assigns.
 - **AI daily coaching** — `gemini-2.5-flash` categorizes each task into one of 10 fixed life categories and writes 3–4 sentences of feedback every day.
 - **AI weekly review** — `gemini-2.5-pro` aggregates the past 7 days and produces a behavioral pattern review plus advice for the coming week.
 - **Habit tracker** — Detects recurring routines automatically (3+ days a week) and renders streak progress.
@@ -42,10 +43,19 @@ Google Calendar (bidirectional, merged blocks)
    ↓
 GitHub Actions cron (daily 06:00 UTC)
    ↓
-Gemini pipeline → daily_analysis + weekly_analysis docs
+┌──────────────── analysis pipeline ────────────────┐
+│  Track 1: text-embedding-005 → cosine similarity  │
+│           → category assignment (fast, cheap)     │
+│  Track 2: gemini-2.5-flash → structured JSON      │
+│           → category + is_habit + feedback        │
+└───────────────────────────────────────────────────┘
+   ↓
+daily_analysis + weekly_analysis docs in Firestore
    ↓
 UI renders charts, habit tracker, AI feedback
 ```
+
+The two-track design is intentional: embeddings give a fast, deterministic baseline classification cached per user, while Gemini handles semantic edge cases (e.g., distinguishing "Morning Routine" as a habit from "Morning Standup" as a work task). Both scores are persisted, so the classification is auditable rather than a black box.
 
 The source code lives in a private repository. This page exists as a showcase of the project and its design.
 
